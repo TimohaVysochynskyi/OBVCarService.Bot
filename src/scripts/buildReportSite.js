@@ -1,18 +1,12 @@
 import 'dotenv/config';
 import { migrate } from '../platform/db/pool.js';
 import { buildGlobalReport } from '../features/reporting/globalReportData.js';
-import { buildSite, zipSite } from '../features/reporting/globalReportBundle.js';
+import { buildSite } from '../features/reporting/globalReportBundle.js';
 import { usageLine } from '../platform/openai/client.js';
-
-
-function arg(name) {
-  const i = process.argv.indexOf(name);
-  return i === -1 ? null : process.argv[i + 1] || true;
-}
+import { config } from '../shared/config.js';
 
 async function main() {
   const analyze = !process.argv.includes('--no-analyze');
-  const zipTo = arg('--zip');
 
   await migrate();
   const started = Date.now();
@@ -29,6 +23,7 @@ async function main() {
   console.log(`  аудіо:       ${built.audio.files} файлів, ${(built.audio.bytes / 1048576).toFixed(1)} МБ`);
   console.log(`  зібрано за:  ${seconds}с`);
   console.log(`  витрачено:   ${usageLine()}`);
+  console.log(`  адреса:      ${config.report.siteUrl || 'REPORT_SITE_URL не задано'}`);
 
   const incomplete = report.managers.filter((m) => m.partial).map((m) => m.display);
   if (incomplete.length) {
@@ -38,11 +33,6 @@ async function main() {
   if (c.failed) {
     console.log('  ⚠️ частина фрагментів не вирізалась — у звіті там лишився лише текст цитати');
     process.exitCode = 1;
-  }
-
-  if (zipTo) {
-    await zipSite(built.dir, typeof zipTo === 'string' ? zipTo : 'report-site.zip');
-    console.log(`  архів:       ${zipTo}`);
   }
 }
 

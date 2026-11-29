@@ -1,23 +1,17 @@
-import { InputFile } from 'grammy';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { InlineKeyboard } from 'grammy';
 import { buildGlobalReport, ALL } from './globalReportData.js';
-import { buildSite, zipSite } from './globalReportBundle.js';
+import { buildSite } from './globalReportBundle.js';
 import { withProgress } from '../../platform/telegram/ui.js';
+import { config } from '../../shared/config.js';
+import { NOTICES } from '../../shared/errorTexts.js';
 
 const NOTICE = '⏳ Звіт за весь період готується. Перший раз це займає кілька хвилин.';
+const OPEN_BUTTON = '📊 Відкрити звіт';
 
-function periodLabel(report) {
-  const from = report.period.start.slice(0, 10).split('-').reverse().join('.');
-  const to = report.period.end.slice(0, 10).split('-').reverse().join('.');
-  return `${from} - ${to}`;
-}
-
-function caption(report, built) {
+function summary(report, built) {
   const t = report.totals;
   const lines = [
-    '📊 Звіт за весь період',
+    '📊 Звіт за весь період оновлено',
     `${t.calls} дзвінків · ${t.hours} год розмов · ${t.managers} менеджери`,
     '',
     `Угоди ${t.purposes.sales} · інформаційні ${t.purposes.info} · службові ${t.purposes.other} · особисті ${t.purposes.personal}`,
@@ -30,29 +24,44 @@ function caption(report, built) {
     lines.push('Аудіо-фрагменти цього разу не вирізались — у звіті лишився тільки текст цитат.');
   }
 
-  lines.push('', 'Розпакуйте архів і відкрийте index.html — усе всередині, інтернет не потрібен.');
-  return lines.join('\n');
+  const unfinished = report.managers.filter((m) => m.partial).map((m) => m.display);
+  if (unfinished.length) {
+    lines.push(`Частину днів проаналізувати не встигло (${unfinished.join(', ')}) — повторний /globalreport продовжить звідти.`);
+  }
+
+  return lines;
+}
+
+function deliveryOf(report, built) {
+  const url = config.report.siteUrl;
+  const lines = summary(report, built);
+  if (!url) {
+    lines.push('', NOTICES.reportSiteUrlMissing(built.dir));
+    return { text: lines.join('\n'), extra: {} };
+  }
+  lines.push('', url);
+  return {
+    text: lines.join('\n'),
+    extra: { reply_markup: new InlineKeyboard().url(OPEN_BUTTON, url) },
+  };
 }
 
 async function sendGlobalReport(ctx) {
   const chatId = ctx.chat.id;
 
-  const report = await withProgress(ctx.api, chatId, 'upload_document', () => buildGlobalReport({ analyze: true }), {
-    notice: NOTICE,
-  });
+  const { report, built } = await withProgress(
+    ctx.api,
+    chatId,
+    'typing',
+    async () => {
+      const fresh = await buildGlobalReport({ analyze: true });
+      return { report: fresh, built: await buildSite(fresh) };
+    },
+    { notice: NOTICE }
+  );
 
-  const built = await buildSite(report);
-
-  const dir = await mkdtemp(join(tmpdir(), 'obv-global-'));
-  const zipPath = join(dir, 'report.zip');
-  try {
-    await zipSite(built.dir, zipPath);
-    await ctx.api.sendDocument(chatId, new InputFile(zipPath, `Звіт по дзвінках ${periodLabel(report)}.zip`), {
-      caption: caption(report, built),
-    });
-  } finally {
-    await rm(dir, { recursive: true, force: true }).catch(() => {});
-  }
+  const { text, extra } = deliveryOf(report, built);
+  await ctx.api.sendMessage(chatId, text, { link_preview_options: { is_disabled: true }, ...extra });
 }
 
 function registerGlobalReport(bot) {

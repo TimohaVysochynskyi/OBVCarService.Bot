@@ -103,6 +103,7 @@ const config = deepFreeze({
   },
   report: {
     siteDir: optional('REPORT_SITE_DIR'),
+    siteUrl: optional('REPORT_SITE_URL'),
     segmentPasses: Math.max(1, number('SEGMENT_CONSISTENCY_PASSES', 3, { min: 0 })),
     segmentGraceMin: number('SEGMENT_GRACE_MIN', 10, { min: 0 }),
     concurrency: number('GLOBAL_REPORT_CONCURRENCY', 1, { min: 1 }),

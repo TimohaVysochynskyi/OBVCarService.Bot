@@ -11,12 +11,12 @@
 
 Схема БД створюється сама при першому старті (`migrate()` / `migrateKb()`) — **ніяких ручних seed-кроків немає**. `migrate()` застосовує пронумеровані файли з `src/platform/db/migrations/` і записує їх у таблицю `schema_migrations`; на вже наповненій базі перший запуск просто проставить усі дев'ять як застосовані, схему не змінюючи (перевірено на копії робочої бази).
 
-## Крок 1 — Node.js 20+, git, ffmpeg і zip
+## Крок 1 — Node.js 20+, git і ffmpeg
 
 Підключись по SSH (PuTTY: Host = IP, Port 22, логін+пароль). Перевір, що є:
 
 ```bash
-node -v; git --version; ffmpeg -version | head -1; zip -v | head -2
+node -v; git --version; ffmpeg -version | head -1
 ```
 
 Якщо Node немає або версія < 20 — постав Node 20 з NodeSource:
@@ -35,8 +35,6 @@ sudo dnf install -y "https://mirrors.rpmfusion.org/free/el/rpmfusion-free-releas
 sudo dnf install -y ffmpeg
 ffmpeg -version | head -1
 ```
-
-**zip** потрібен для `/globalreport`: звіт віддається архівом (`index.html` + `assets/` + `audio/`), бо це вже не один файл. Зазвичай стоїть; якщо ні — `sudo dnf install -y zip`. Без нього команда звіту впаде з помилкою (на відміну від ffmpeg, деградувати тут нема куди — архів або є, або його немає).
 
 > Без ffmpeg бот НЕ падає — доказовий звіт просто йде текстом без аудіо-кліпів (preflight-перевірка в `src/features/reporting/audioClip.js`). Якщо ffmpeg не на PATH — вкажи шлях у `.env`: `FFMPEG_PATH=/usr/bin/ffmpeg`.
 
@@ -115,7 +113,7 @@ pm2 startup
 
 `pm2 startup` виведе готовий рядок `sudo env PATH=... pm2 startup systemd -u <user> ...` — скопіюй і виконай його. Після цього pm2 підніме обидва процеси після будь-якого перезавантаження VPS.
 
-> Вхідні порти відкривати не треба: бот працює на long-polling (лише вихідні з'єднання), inbound не використовується.
+> Самому боту вхідні порти не потрібні: він працює на long-polling (лише вихідні з'єднання). Порти 80/443 відкриваються тільки під сайт звіту (Крок 9).
 
 ## Крок 6 — Перевірка
 
@@ -153,6 +151,83 @@ tail -f backfill_audio.log
 - Записи зберігаються **назавжди** (вимога клієнта), тому поллер шле один алерт, коли вільного місця стає менше `AUDIO_MIN_FREE_MB` (деф. 1024 МБ).
 - ⚠️ Папка `data/` **не в git** і **не бекапиться** — при переїзді на інший сервер її треба перенести вручну (`rsync`).
 
+## Крок 9 — сайт «Звіту за весь період» на `report.obvcarservice.com.ua`
+
+`/globalreport` збирає статичний сайт у `REPORT_SITE_DIR` і надсилає в Telegram посилання на нього. Роздає сайт **nginx**, а не бот: перезапуск чи падіння бота сайт не кладе. Конфіг лежить у репо — `deploy/nginx/obv-report.conf`.
+
+Порядок кроків важливий: конфіг посилається на сертифікат, тож спершу сертифікат, потім конфіг.
+
+**1. DNS.** A-запис `report.obvcarservice.com.ua` має вказувати на IP цього VPS: `dig +short report.obvcarservice.com.ua`.
+
+**2. Пакети й порти.**
+
+```bash
+sudo dnf install -y epel-release
+sudo dnf install -y nginx certbot python3-certbot-nginx httpd-tools
+sudo systemctl enable --now nginx
+sudo firewall-cmd --permanent --add-service=http --add-service=https && sudo firewall-cmd --reload
+```
+
+**3. Сертифікат** (Let's Encrypt, безкоштовний, продовжується сам; після продовження nginx перечитує його через `--deploy-hook`):
+
+```bash
+sudo certbot certonly --nginx -d report.obvcarservice.com.ua   --agree-tos --register-unsafely-without-email --deploy-hook "systemctl reload nginx"
+sudo systemctl enable --now certbot-renew.timer
+systemctl list-timers certbot-renew.timer    # у колонці NEXT має стояти дата, а не «-»
+```
+
+⚠️ Саме `--now`: на цьому VPS таймер був `enabled`, але не запущений, і через це сертифікат сусіднього сайту на тому ж nginx тихо прострочився.
+
+**4. Тека сайту — поза `/root`.** До `/root` nginx не дістанеться ні правами, ні під SELinux, тому сайт живе в `/var/www/obv-report`. Наявні аудіо-фрагменти варто перенести — інакше перша збірка наріже їх заново:
+
+```bash
+sudo mkdir -p /var/www/obv-report
+cp -r ~/OBVCarService.Bot/data/report-site/. /var/www/obv-report/ 2>/dev/null || true
+sudo restorecon -R /var/www
+```
+
+⚠️ Саме `cp -r`, а не `cp -a`: `-a` переносить SELinux-мітку `/root`, і nginx отримає `403` на кожен файл. `restorecon` виправляє мітки в будь-якому разі.
+
+**5. Пароль.** Без файлу паролів nginx віддає `500` на кожен запит — сайт закритий, а не відкритий, тож забутий крок не опублікує записи розмов:
+
+```bash
+sudo htpasswd -c -B /etc/nginx/obv-report.htpasswd <логін>
+```
+
+Додати ще одну людину — та сама команда без `-c` (з `-c` файл створюється наново і попередні логіни зникають).
+
+**6. Конфіг nginx:**
+
+```bash
+sudo cp ~/OBVCarService.Bot/deploy/nginx/obv-report.conf /etc/nginx/conf.d/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+**7. `.env` бота** і перезапуск:
+
+```ini
+REPORT_SITE_DIR=/var/www/obv-report
+REPORT_SITE_URL=https://report.obvcarservice.com.ua/
+```
+
+```bash
+pm2 reload ecosystem.config.cjs
+```
+
+**8. Перевірка:**
+
+```bash
+curl -sI https://report.obvcarservice.com.ua/ | head -1               # 401 — без пароля не пускає
+curl -sI -u <логін> https://report.obvcarservice.com.ua/ | head -1    # 200
+curl -sI http://report.obvcarservice.com.ua/ | head -1                # 301 на https
+```
+
+Далі в Telegram: `/globalreport` → повідомлення з кнопкою «📊 Відкрити звіт». Перезібрати без Telegram — `npm run build:site` (той самий результат у тій самій теці).
+
+- **Кешування:** сторінка, стилі й скрипт перевіряються браузером щоразу (`no-cache`, у відповідь іде дешевий `304`), тож після деплою нова верстка не змішується зі старим `app.css`. Аудіо-фрагменти кешуються на 30 днів — їхні імена залежать від вмісту.
+- **Атомарність:** збірка пише кожен файл у `*.part` і перейменовує, тож браузер ніколи не отримає недописаної сторінки. `*.part` назовні не віддаються.
+- Пошуковики сторінку не індексують (`X-Robots-Tag: noindex`), навіть якщо пароль колись знімуть.
+
 ## Оновлення коду
 
 ```bash
@@ -161,6 +236,8 @@ git pull
 npm install --omit=dev
 pm2 reload ecosystem.config.cjs
 ```
+
+Якщо в диффі змінився `deploy/nginx/obv-report.conf` — скопіювати його ще раз (Крок 9.6) і `sudo nginx -t && sudo systemctl reload nginx`.
 
 ## Корисні команди pm2
 
@@ -171,4 +248,4 @@ pm2 reload ecosystem.config.cjs
 
 ## Вартість
 
-VPS (постійний, бо бот живе 24/7) + змінна частина OpenAI + ElevenLabs (Scale). Postgres — локальний на тому ж VPS (без окремого хостингу). ffmpeg — безкоштовний.
+VPS (постійний, бо бот живе 24/7) + змінна частина OpenAI + ElevenLabs (Scale). Postgres — локальний на тому ж VPS (без окремого хостингу). ffmpeg, nginx і сертифікат Let's Encrypt — безкоштовні.

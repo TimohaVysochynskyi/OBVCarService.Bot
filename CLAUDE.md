@@ -27,7 +27,7 @@
 
 Код — **ESM** (`"type": "module"`), відносні імпорти з `.js`, CJS-залежності через default-import (`import pg from 'pg'; const { Pool } = pg;`).
 
-Перевірка коректності — **`npm test`** (див. «Тести»): 695 перевірок, нуль залежностей, нуль мережі, нуль БД. Усе, що торкається SQL і реальних даних, остаточно перевіряється **живим прогоном на VPS** (БД локальна на сервері, з dev-машини недоступна) — але це вже про дані, а не про код.
+Перевірка коректності — **`npm test`** (див. «Тести»): 788 перевірок, нуль залежностей, нуль мережі, нуль БД. Усе, що торкається SQL і реальних даних, остаточно перевіряється **живим прогоном на VPS** (БД локальна на сервері, з dev-машини недоступна) — але це вже про дані, а не про код.
 
 ## Команди
 
@@ -37,7 +37,7 @@ npm test                        # уся офлайн-сітка перевір�
 npm run poll                    # інжест: нові дзвінки від чекпоінта + ретрай pending-черги
 npm run bot                     # Telegram-бот (long-polling)
 npm run build:css               # tailwind/input.css → src/features/reporting/site/app.css (ЗІБРАНИЙ CSS КОМІТИТЬСЯ)
-npm run build:site              # перезібрати звіт у REPORT_SITE_DIR; --zip out.zip; --no-analyze (коштує 0)
+npm run build:site              # перезібрати сайт звіту в REPORT_SITE_DIR; --no-analyze (коштує 0)
 npm run warm:global             # прогріти кеш «Звіт за весь період»; --no-analyze
 ```
 
@@ -94,8 +94,9 @@ src/
                ingest · analysis · operators · reporting · archive ·
                knowledge-base · prompts · access · ops · menu
   scripts/     одноразові інструменти (кожен = один npm-скрипт)
-test/          дзеркалить src/ + invariants/ (правила, спільні для всього репо)
+test/          дзеркалить src/ + invariants/ (правила, спільні для всього репо) + deploy/
 tailwind/      джерело стилів звіту; збирається в src/features/reporting/site/app.css
+deploy/        конфіги сервера поза Node: nginx/obv-report.conf — сайт звіту на субдомені
 ```
 
 **Напрямок залежностей — згори вниз:** `apps → features → domain → shared`, а `platform` стоїть збоку і його кличуть `features`. Це не домовленість, а перевірка: `test/invariants/layers.test.js` не дасть `domain/` імпортувати `platform/`, `shared/` — знати про слайси, а будь-кому — імпортувати `apps/`.
@@ -747,9 +748,18 @@ RAG по завантажених посібниках. Документ (PDF `u
 
 ### 10. Звіт за весь період (`/globalreport`, admin, лише нативна)
 
-**Статичний САЙТ**, який поки надсилається zip-архівом. Бандл — `index.html` + `assets/app.css` + `assets/app.js` + `audio/*.mp3` у `REPORT_SITE_DIR`. **Та сама тека — і те, що зипається в Telegram, і те, на що дивитиметься веб-сервер** на субдомені; двох розкладок не існує.
+**Статичний САЙТ на `https://report.obvcarservice.com.ua/`.** Бандл — `index.html` + `assets/app.css` + `assets/app.js` + `audio/*.mp3` у `REPORT_SITE_DIR`, і саме цю теку роздає **nginx** (`deploy/nginx/obv-report.conf`). `/globalreport` перезбирає сайт і надсилає підсумок із кнопкою-посиланням (`REPORT_SITE_URL`). **Zip більше не надсилається** — він був тимчасовим рішенням, поки не було субдомену.
 
-⚠️ **Захисту доступу з нашого боку НЕМАЄ.** Записи розмов клієнтів стають доступні кожному, хто має посилання; пароль на субдомен ставить сам клієнт.
+- **Оновлюється ЛИШЕ за `/globalreport` або `npm run build:site`** (рішення власника 29.11.2026): автоматичної нічної збірки немає, бо кожен новий день коштує аналізу ~$0.10-0.15. Сторінка показує стан на момент останньої збірки.
+- **Сайт роздає nginx, а не бот.** Перезапуск чи падіння бота сайт не кладе, а бот не відкриває жодного порту.
+- ⚠️ **Кожен файл пишеться в `*.<pid>.part` і перейменовується** (`globalReportBundle.js: publish`). Раніше `index.html` писався поверх наявного, і поки тека була лише джерелом для zip, це було байдуже; тепер її читає живий вебсервер, і браузер посеред збірки отримав би обрізану сторінку. Тест перевіряє це через жорстке посилання: «читач», що тримає старий файл, мусить бачити його цілим. nginx `*.part` назовні не віддає.
+- ⚠️ **`REPORT_SITE_DIR` на VPS — `/var/www/obv-report`, а не дефолт у репо.** Репо лежить у `/root`, куди nginx не дістанеться ні правами, ні під SELinux (мітка `admin_home_t`). Нові файли в `/var/www` успадковують `httpd_sys_content_t` самі; переносити туди наявне — `cp -r` + `restorecon`, бо `cp -a` тягне мітку `/root`, і nginx віддає `403`.
+- **Пароль — HTTP Basic Auth у nginx** (`/etc/nginx/obv-report.htpasswd`, у репо його немає). ⚠️ **Без файлу паролів nginx віддає `500` на кожен запит** — помилка закриває сайт, а не відкриває його, тож записи розмов не стануть публічними через забутий крок. Тест стежить, щоб `auth_basic` був на https-сервері, а http-сервер лише перенаправляв і не мав `root`.
+- **HTTPS — Let's Encrypt через `certbot certonly --nginx`** з `--deploy-hook "systemctl reload nginx"`: `certonly` не править конфіг, тож без хука nginx тримав би старий сертифікат після продовження. Basic Auth по голому http передавав би пароль відкритим текстом. ⚠️ На VPS `certbot-renew.timer` був `enabled`, але НЕ запущений — сертифікат сусіднього сайту на тому ж nginx (`bot.clevermeter.com.ua`) через це прострочився 19.10.2026. Перевірка — `systemctl list-timers certbot-renew.timer`: у колонці NEXT має бути дата.
+- ⚠️ **Цей nginx спільний із чужим проєктом** (`/etc/nginx/conf.d/bot.clevermeter.conf`). Наш конфіг — окремий файл `obv-report.conf`, усі імена в ньому з префіксом (`$obv_report_cache`, `shared:obvreport`), щоб не зіткнутись із сусідом; чужий файл не чіпати.
+- **Кешування:** `index.html`, `app.css`, `app.js` — `no-cache` (браузер щоразу перепитує й отримує `304`). Інакше після деплою браузер міг би поєднати нову розмітку зі старим `app.css`, а назви статики фіксовані. Аудіо — `private, max-age` на 30 днів: ім'я фрагмента — хеш `callId:start:end`, вміст під ним не змінюється. ⚠️ Усі `add_header` стоять на рівні `server`: `add_header` у `location` мовчки скидає ВСІ успадковані заголовки, тому кеш розведено через `map`, а не через `location`.
+- `X-Robots-Tag: noindex, nofollow` — на випадок, якщо пароль колись знімуть.
+- Немає `REPORT_SITE_URL` → бот усе одно збирає сайт, але замість посилання прямо пише, що адресу не налаштовано (`NOTICES.reportSiteUrlMissing`).
 
 **Структура сторінки:** шапка → скільки годин прослуховування це замінило → **категорії дзвінків** → **представлення** → **звернення по двигуну** → **номери** → **картка кожного менеджера** (таби, по одному на екран) → **порівняння менеджерів** → **чому клієнт не записався** → слабкі етапи воронки → «як це рахується».
 
@@ -997,7 +1007,7 @@ RAG по завантажених посібниках. Документ (PDF `u
 
 **Темп і таймаути:** `BACKFILL_ENGINE_PAUSE_MS` (300), `BACKFILL_COMPLAINT_PAUSE_MS` (300), `OPENAI_LIMIT_REMINDER_MIN` (60 — як часто повторювати алерт, поки ліміт OpenAI тримається), `POLL_OVERLAP_MIN` (15; `0` повертає стару поведінку, за якої дзвінки на межі губились), `POLL_CHUNK_PAUSE_MS` (1500 — піднімати для ДОВГИХ беклогів: прогін на 101 чанк упав на `106 Requests are too frequent`), `BINOTEL_OUTAGE_REMINDER_MIN` (120), `HTTP_TIMEOUT_MS` (переважує дефолти; лишати порожнім), `FFMPEG_TIMEOUT_MS` (60000), `BACKFILL_BLOCKER_PAUSE_MS` (2600 — менша = 429), `BACKFILL_PERSONAL_PAUSE_MS` / `BACKFILL_DECLINE_PAUSE_MS` (400), `BACKFILL_AUDIO_PAUSE_MS` (1500), `RESCORE_INTRO_PAUSE_MS` (500).
 
-**Аудіо і звіт:** `AUDIO_STORAGE_DIR` (деф. `<repo>/data/recordings`), `AUDIO_MIN_FREE_MB` (1024), `AUDIO_CLIP_PAD_SEC` (3), `FFMPEG_PATH`/`FFPROBE_PATH`, `REPORT_SITE_DIR` (деф. `<repo>/data/report-site`), `KB_CLIP_PAD_PAGES` (1), `SEGMENT_CONSISTENCY_PASSES` (3), `SEGMENT_GRACE_MIN` (10).
+**Аудіо і звіт:** `AUDIO_STORAGE_DIR` (деф. `<repo>/data/recordings`), `AUDIO_MIN_FREE_MB` (1024), `AUDIO_CLIP_PAD_SEC` (3), `FFMPEG_PATH`/`FFPROBE_PATH`, `REPORT_SITE_DIR` (деф. `<repo>/data/report-site`; на VPS `/var/www/obv-report`), `REPORT_SITE_URL` (адреса сайту звіту, яку надсилає `/globalreport`), `KB_CLIP_PAD_PAGES` (1), `SEGMENT_CONSISTENCY_PASSES` (3), `SEGMENT_GRACE_MIN` (10).
 
 **Інше:** `DATABASE_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOOTSTRAP_CHAT_IDS` (**лише bootstrap-сід директорів**, не allowlist), `ALERT_FALLBACK_CHAT_IDS`, `ERROR_LOG_KEEP_DAYS` (30), `BOT_HEARTBEAT_MAX_MIN` (10), `POLL_STALE_MAX_MIN` (45), `CALL_LANGUAGE`.
 
@@ -1007,7 +1017,7 @@ RAG по завантажених посібниках. Документ (PDF `u
 
 Детально — `DEPLOY.md`. VPS **AlmaLinux 10**, обидва процеси під **pm2** (`ecosystem.config.cjs`), один `.env` з кореня. Docker не використовується.
 
-Потрібні системні **`ffmpeg`** (аудіо-кліпи) і **`zip`** (бандл `/globalreport`).
+Потрібні системні **`ffmpeg`** (аудіо-кліпи), **`nginx`** + **`certbot`** (сайт звіту на субдомені, `DEPLOY.md` крок 9) і `httpd-tools` (`htpasswd`). Порти 80/443 відкриті лише під сайт звіту; бот на long-polling вхідних портів не потребує.
 
 Після першого деплою одноразово: `npm run backfill:analysis` (таймкоди + behaviors) і `npm run backfill:audio` (~50 хв на 800 дзвінків — у `nohup`).
 
