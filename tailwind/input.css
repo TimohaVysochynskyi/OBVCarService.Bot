@@ -109,6 +109,11 @@
     font-size: 10px;
     fill: var(--color-muted);
   }
+  @media (max-width: 639px) {
+    .chart-axis {
+      font-size: 13px;
+    }
+  }
 }
 
 @layer utilities {
