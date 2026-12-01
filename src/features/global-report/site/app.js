@@ -610,6 +610,12 @@
     });
   }
 
+  function initScrollEnd() {
+    each(document.querySelectorAll('[data-scroll-end]'), function (box) {
+      box.scrollTop = box.scrollHeight;
+    });
+  }
+
   function boot() {
     initManagerTabs();
     initMonthTabs();
@@ -619,6 +625,7 @@
     initDeclineTabs();
     initTips();
     initClips();
+    initScrollEnd();
 
     var resizeAt = null;
     window.addEventListener('resize', function () {

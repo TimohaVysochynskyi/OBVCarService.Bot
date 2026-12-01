@@ -65,12 +65,29 @@ function player(example) {
     </div>`;
 }
 
+const MONTH_LABEL_GAP = 24;
+const MONTH_YEAR_LABEL_GAP = 46;
+const DENSE_MONTHS = 18;
+
+const yearOf = (m) => String(m.key ?? '').slice(0, 4);
+const spansYears = (months) => new Set(months.map(yearOf)).size > 1;
+
+function monthAxisLabels(months, width) {
+  const withYear = spansYears(months);
+  const fits = Math.max(2, Math.floor(width / (withYear ? MONTH_YEAR_LABEL_GAP : MONTH_LABEL_GAP)) + 1);
+  const step = months.length > fits ? Math.ceil((months.length - 1) / (fits - 1)) : 1;
+  return months.map((m, i) => {
+    if ((months.length - 1 - i) % step !== 0) return null;
+    return withYear ? `${shortMonth(m.title)}'${yearOf(m).slice(2)}` : shortMonth(m.title);
+  });
+}
+
 function lineChart(managers, months, key, { max, suffix = '', title }) {
   if (!months.length) return '';
   const W = 340;
   const H = 180;
   const L = 42;
-  const R = 12;
+  const R = spansYears(months) ? 24 : 12;
   const T = 14;
   const B = 34;
   const iw = W - L - R;
@@ -87,8 +104,9 @@ function lineChart(managers, months, key, { max, suffix = '', title }) {
     )
     .join('');
 
-  const xlabels = months
-    .map((m, i) => `<text x="${px(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" class="chart-axis">${esc(shortMonth(m.title))}</text>`)
+  const dot = n > DENSE_MONTHS ? 2.5 : 3.5;
+  const xlabels = monthAxisLabels(months, iw)
+    .map((label, i) => (label == null ? '' : `<text x="${px(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" class="chart-axis">${esc(label)}</text>`))
     .join('');
 
   const series = managers
@@ -101,7 +119,7 @@ function lineChart(managers, months, key, { max, suffix = '', title }) {
       const path = pts.map((p) => `${px(p.i).toFixed(1)},${py(p.v).toFixed(1)}`).join(' ');
       const line = pts.length > 1 ? `<polyline class="chart-line" points="${path}" stroke="${color}"/>` : '';
       const dots = pts
-        .map((p) => `<circle cx="${px(p.i).toFixed(1)}" cy="${py(p.v).toFixed(1)}" r="3.5" fill="${color}"/>`)
+        .map((p) => `<circle cx="${px(p.i).toFixed(1)}" cy="${py(p.v).toFixed(1)}" r="${dot}" fill="${color}"/>`)
         .join('');
       return line + dots;
     })
@@ -132,6 +150,7 @@ export {
   barList,
   donut,
   lineChart,
+  monthAxisLabels,
   player,
   tabStrip,
   tip,

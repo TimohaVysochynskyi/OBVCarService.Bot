@@ -4,21 +4,24 @@ import { barList, lineChart } from './widgets.js';
 
 const MAX_CARS = 10;
 
-const CELL = 'border-l border-line px-1.5 py-2 text-right tabular-nums sm:px-2';
-const HEAD = 'border-l border-line px-1.5 py-2 text-right sm:px-2';
+const EDGE = 'border-b border-line';
+const NUM = `${EDGE} border-l px-1.5 py-1.5 text-right tabular-nums sm:px-2`;
+const FIRST = `${EDGE} py-1.5 pr-1.5 text-left sm:pr-2`;
+const STUCK_TOP = 'sticky top-0 z-10 bg-card';
+const STUCK_BOTTOM = 'sticky bottom-0 z-10 bg-card';
 
 const compactMonth = (m) => `${shortMonth(m.title)}'${m.key.slice(2, 4)}`;
 
 function monthsTable(months) {
   const rows = months
     .map(
-      (m) => `<tr class="border-b border-line last:border-0">
-        <th scope="row" class="py-2 pr-1.5 text-left font-normal whitespace-nowrap sm:pr-2">
+      (m) => `<tr>
+        <th scope="row" class="${FIRST} font-normal whitespace-nowrap">
           <span class="sm:hidden">${esc(compactMonth(m))}</span><span class="hidden sm:inline">${esc(m.title)}</span>
         </th>
-        <td class="${CELL} font-semibold">${m.count}</td>
-        <td class="${CELL}">${esc(share(m.count, m.total))}</td>
-        <td class="${CELL}">${m.booked}</td>
+        <td class="${NUM} font-semibold">${m.count}</td>
+        <td class="${NUM}">${esc(share(m.count, m.total))}</td>
+        <td class="${NUM}">${m.booked}</td>
       </tr>`
     )
     .join('');
@@ -26,27 +29,30 @@ function monthsTable(months) {
   const count = months.reduce((n, m) => n + m.count, 0);
   const calls = months.reduce((n, m) => n + m.total, 0);
   const booked = months.reduce((n, m) => n + m.booked, 0);
+  const foot = `${STUCK_BOTTOM} border-t border-line`;
 
-  return `<div class="-mx-1 max-w-full overflow-x-auto px-1"><table class="w-auto border-collapse text-xs sm:text-sm">
-      <thead>
-        <tr class="border-b border-line font-bold">
-          <th class="py-2 pr-1.5 text-left sm:pr-2">Місяць</th>
-          <th class="${HEAD}">Звернень</th>
-          <th class="${HEAD}">Частка</th>
-          <th class="${HEAD}">Записались</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-      <tfoot>
-        <tr class="border-t-2 border-line font-bold">
-          <th scope="row" class="py-2 pr-1.5 text-left sm:pr-2">Разом</th>
-          <td class="${CELL}">${count}</td>
-          <td class="${CELL}">${esc(share(count, calls))}</td>
-          <td class="${CELL}">${booked}</td>
-        </tr>
-      </tfoot>
-    </table></div>
-    <p class="mt-2 text-xs text-muted">Частка — від усіх розмов місяця.</p>`;
+  return `<div class="max-h-[22rem] overflow-auto lg:max-h-none lg:min-h-0 lg:flex-initial" data-scroll-end>
+      <table class="w-full border-separate border-spacing-0 text-xs sm:text-sm">
+        <thead>
+          <tr class="font-bold">
+            <th class="${FIRST} ${STUCK_TOP}">Місяць</th>
+            <th class="${NUM} ${STUCK_TOP}">Звернень</th>
+            <th class="${NUM} ${STUCK_TOP}">Частка</th>
+            <th class="${NUM} ${STUCK_TOP}">Записались</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+        <tfoot>
+          <tr class="font-bold">
+            <th scope="row" class="py-1.5 pr-1.5 text-left sm:pr-2 ${foot}">Разом</th>
+            <td class="border-l px-1.5 py-1.5 text-right tabular-nums sm:px-2 ${foot}">${count}</td>
+            <td class="border-l px-1.5 py-1.5 text-right tabular-nums sm:px-2 ${foot}">${esc(share(count, calls))}</td>
+            <td class="border-l px-1.5 py-1.5 text-right tabular-nums sm:px-2 ${foot}">${booked}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <p class="mt-2 shrink-0 text-xs text-muted">Частка — від усіх розмов місяця.</p>`;
 }
 
 function examplesBlock(examples) {
@@ -78,13 +84,15 @@ function engineSection(report) {
     <h2 class="${H2}">Звернення по двигуну</h2>
     <p class="${LEAD}">Скільки клієнтів телефонували саме по мотору, яка робота їм була потрібна і про які авто йшлося. Рахується по всіх розмовах, а не лише по тих, що визнані угодами: запит про ремонт двигуна важливий навіть тоді, коли клієнт просто дізнавався ціну. Усього знайдено ${engine.total} звернен${engine.total === 1 ? 'ня' : 'ь'}, із них ${engine.repairTotal} — саме ремонтні роботи, решта — планове обслуговування.</p>
 
-    <div class="grid gap-x-4 lg:grid-cols-2 lg:items-start">
+    <div class="grid gap-x-4 lg:grid-cols-2">
       <div class="w-full max-w-xl lg:max-w-none">
         ${lineChart(series, engine.months, 'count', { max: maxMonth, title: 'Звернень по двигуну за місяць' })}
       </div>
-      <div class="min-w-0">
-        <h3 class="${H3} lg:mt-0">По місяцях</h3>
-        ${monthsTable(engine.months)}
+      <div class="relative min-w-0">
+        <div class="lg:absolute lg:inset-0 lg:flex lg:flex-col">
+          <h3 class="${H3} shrink-0 lg:mt-0">По місяцях</h3>
+          ${monthsTable(engine.months)}
+        </div>
       </div>
     </div>
 
