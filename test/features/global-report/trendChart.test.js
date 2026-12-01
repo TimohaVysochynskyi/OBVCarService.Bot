@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readSrc } from '../../helpers/repo.js';
 import { el, makeDom, viewBoxWidth, pathYs } from '../../helpers/fakeDom.js';
 
-const APP = readSrc('features/reporting/site/app.js');
+const APP = readSrc('features/global-report/site/app.js');
 const NAMES = ['Роман', 'Володимир', 'Андрій'];
 
 const monthPoints = (seed) => [

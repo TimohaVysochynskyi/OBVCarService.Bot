@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readSrc, sliceFunction, orphanClasses } from '../../helpers/repo.js';
-import { renderGlobalReport } from '../../../src/features/reporting/globalReportHtml.js';
-import { buildIntro } from '../../../src/features/reporting/globalReportData.js';
+import { renderGlobalReport } from '../../../src/features/global-report/globalReportHtml.js';
+import { buildIntro } from '../../../src/features/global-report/globalReportData.js';
 import { detectIntro, nameStems } from '../../../src/domain/call/intro.js';
 
-const css = readSrc('features/reporting/site/app.css');
-const appJs = readSrc('features/reporting/site/app.js');
-const introQuery = readSrc('features/reporting/repo.js');
+const css = readSrc('features/global-report/site/app.css');
+const appJs = readSrc('features/global-report/site/app.js');
+const introQuery = readSrc('features/reporting/repo.js') + readSrc('features/global-report/repo.js');
 const introBackfill = readSrc('features/analysis/repo.js');
 const filters = readSrc('platform/db/filters.js');
 const reportJs = readSrc('features/reporting/report.js');

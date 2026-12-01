@@ -4,20 +4,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SRC, readSrc, orphanClasses } from '../../helpers/repo.js';
 import { report } from './fixture.js';
-import { categoryTable } from '../../../src/features/reporting/html/categories.js';
-import { linesSection } from '../../../src/features/reporting/html/lines.js';
-import { introSection } from '../../../src/features/reporting/html/intro.js';
-import { managerCard } from '../../../src/features/reporting/html/manager.js';
-import { compareSection } from '../../../src/features/reporting/html/compare.js';
-import { declineSection } from '../../../src/features/reporting/html/declines.js';
-import { stagesSection } from '../../../src/features/reporting/html/stages.js';
-import { engineSection } from '../../../src/features/reporting/html/engine.js';
-import { methodSection } from '../../../src/features/reporting/html/method.js';
-import { esc } from '../../../src/features/reporting/html/format.js';
+import { categoryTable } from '../../../src/features/global-report/html/categories.js';
+import { linesSection } from '../../../src/features/global-report/html/lines.js';
+import { introSection } from '../../../src/features/global-report/html/intro.js';
+import { managerCard } from '../../../src/features/global-report/html/manager.js';
+import { compareSection } from '../../../src/features/global-report/html/compare.js';
+import { declineSection } from '../../../src/features/global-report/html/declines.js';
+import { stagesSection } from '../../../src/features/global-report/html/stages.js';
+import { engineSection } from '../../../src/features/global-report/html/engine.js';
+import { methodSection } from '../../../src/features/global-report/html/method.js';
+import { esc } from '../../../src/features/global-report/html/format.js';
 
-const HTML_DIR = path.join(SRC, 'features/reporting/html');
-const css = readSrc('features/reporting/site/app.css');
-const appJs = readSrc('features/reporting/site/app.js');
+const HTML_DIR = path.join(SRC, 'features/global-report/html');
+const css = readSrc('features/global-report/site/app.css');
+const appJs = readSrc('features/global-report/site/app.js');
 
 const SECTIONS = {
   'категорії': () => categoryTable(report.totals.purposes, report.directions, report.totals.calls),
@@ -100,7 +100,7 @@ test('сторінку збирає page.js, і саме він кличе ко�
 });
 
 test('точка входу лишилась тією самою, тож усі споживачі не помітили переїзду', () => {
-  assert.equal(readSrc('features/reporting/globalReportHtml.js').trim(),
+  assert.equal(readSrc('features/global-report/globalReportHtml.js').trim(),
     "export { renderGlobalReport } from './html/page.js';");
 });
 

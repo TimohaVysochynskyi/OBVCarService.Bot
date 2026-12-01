@@ -5,7 +5,7 @@ import path from 'node:path';
 import { ROOT, readRepo } from '../helpers/repo.js';
 
 const SKIP = new Set(['node_modules', '.git', 'data', 'report-site', 'temp', '.vscode', 'test']);
-const BROWSER_ASSETS = ['src/features/reporting/site/app.js'];
+const BROWSER_ASSETS = ['src/features/global-report/site/app.js'];
 
 function walk(dir, hits = []) {
   for (const name of fs.readdirSync(dir)) {
@@ -72,7 +72,7 @@ test('статика сторінки звіту навмисно поза гр�
     assert.ok(files.includes(asset), `зник ${asset}`);
     assert.ok(!reachable.has(asset));
   }
-  assert.match(readRepo('src/features/reporting/globalReportBundle.js'), /site/);
+  assert.match(readRepo('src/features/global-report/globalReportBundle.js'), /site/);
 });
 
 test('кожен зовнішній пакет оголошений у package.json', () => {

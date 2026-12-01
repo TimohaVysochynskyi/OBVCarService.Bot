@@ -61,7 +61,7 @@ test('слова «доказ» і «рецензент» не трапляют�
 });
 
 test('слово «продажний» не трапляється у видимих текстах', () => {
-  for (const file of ['shared/errorTexts.js', 'features/reporting/report.js', 'features/reporting/globalReportHtml.js', 'features/archive/archive.js', 'features/reporting/dynamics.js']) {
+  for (const file of ['shared/errorTexts.js', 'features/reporting/report.js', 'features/global-report/globalReportHtml.js', 'features/archive/archive.js', 'features/reporting/dynamics.js']) {
     assert.ok(!/продажн/.test(readSrc(file)), `${file}: у видимому тексті вжито «продажний»`);
   }
 });

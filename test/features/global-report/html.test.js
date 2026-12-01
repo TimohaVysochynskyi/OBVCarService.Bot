@@ -4,7 +4,7 @@ import { readSrc } from '../../helpers/repo.js';
 
 process.env.DATABASE_URL = 'postgres://u:p@localhost:5432/x';
 
-const { renderGlobalReport } = await import('../../../src/features/reporting/globalReportHtml.js');
+const { renderGlobalReport } = await import('../../../src/features/global-report/globalReportHtml.js');
 
 const bucket = (o) => ({ calls: 0, sales: 0, info: 0, other: 0, personal: 0, success: 0, reachable: 0, avgScore: null, conversion: null, ...o });
 const mgr = (name, extra = {}) => ({
@@ -51,7 +51,7 @@ const report = {
 const html = renderGlobalReport(report);
 const has = (s) => html.includes(s);
 const flat = html.replace(/\s+/g, ' ').replace(/> </g, '><');
-const css = readSrc('features/reporting/site/app.css');
+const css = readSrc('features/global-report/site/app.css');
 const firstFinding = html.slice(html.indexOf('<article class="break-avoid'), html.indexOf('</article>'));
 
 test('валідний документ', () => {

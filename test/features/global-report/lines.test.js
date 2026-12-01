@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readSrc, orphanClasses, allRepos } from '../../helpers/repo.js';
-import { renderGlobalReport } from '../../../src/features/reporting/globalReportHtml.js';
+import { renderGlobalReport } from '../../../src/features/global-report/globalReportHtml.js';
 import { lineInfo, LINE_KINDS } from '../../../src/domain/call/phoneLines.js';
-import { buildLines } from '../../../src/features/reporting/globalReportData.js';
+import { buildLines } from '../../../src/features/global-report/globalReportData.js';
 
 const months = [
   { key: '2026-06', title: 'червень 2026' },
@@ -80,8 +80,8 @@ const report = {
 };
 
 const html = renderGlobalReport(report);
-const css = readSrc('features/reporting/site/app.css');
-const appJs = readSrc('features/reporting/site/app.js');
+const css = readSrc('features/global-report/site/app.css');
+const appJs = readSrc('features/global-report/site/app.js');
 const card901 = html.slice(html.indexOf('data-line="901"'), html.indexOf('data-line="902"'));
 const catTable = html.slice(html.indexOf('Категорії дзвінків'), html.indexOf('Номери'));
 const flat = html.replace(/\s+/g, ' ').replace(/> </g, '><');

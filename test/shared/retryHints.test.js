@@ -118,17 +118,17 @@ test('reduce звіту має 4 спроби замість 2', () => {
 });
 
 test('збій аналізу → беремо вже пораховане, звіт не гине', () => {
-  assert.match(readSrc('features/reporting/globalReportData.js'), /catch \(err\)[\s\S]{0,300}collectRangeFindings\(name, start, end, \{ analyze: false \}\)/);
+  assert.match(readSrc('features/global-report/globalReportData.js'), /catch \(err\)[\s\S]{0,300}collectRangeFindings\(name, start, end, \{ analyze: false \}\)/);
 });
 
 test('збій зведення теж не фатальний', () => {
-  assert.match(readSrc('features/reporting/globalReportData.js'), /mergeFindings\(name, errors\)\.catch\(\(\) => \[\]\)/);
+  assert.match(readSrc('features/global-report/globalReportData.js'), /mergeFindings\(name, errors\)\.catch\(\(\) => \[\]\)/);
 });
 
 test('плюси й мінуси зводяться послідовно, не бʼють ліміт удвох', () => {
-  assert.ok(!/Promise\.all\(\[\s*errors\.length/.test(readSrc('features/reporting/globalReportData.js')));
+  assert.ok(!/Promise\.all\(\[\s*errors\.length/.test(readSrc('features/global-report/globalReportData.js')));
 });
 
 test('неповний аналіз стає ВИДИМИМ у документі', () => {
-  assert.match(readSrc('features/reporting/html/manager.js'), /if \(!manager\.partial \|\| !manager\.days\) return '';/);
+  assert.match(readSrc('features/global-report/html/manager.js'), /if \(!manager\.partial \|\| !manager\.days\) return '';/);
 });

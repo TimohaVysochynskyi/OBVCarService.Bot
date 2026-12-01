@@ -90,7 +90,7 @@ test('решта типів доказів лишилась прибитою д�
 
 test('у звіті видно, що це слова клієнта, а не менеджера', () => {
   assert.match(readSrc('features/reporting/report.js'), /ev\.said === 'client' \? 'КЛІЄНТ: ' : ''/);
-  assert.match(readSrc('features/reporting/html/manager.js'), /e\.said === 'client'/);
+  assert.match(readSrc('features/global-report/html/manager.js'), /e\.said === 'client'/);
 });
 
 test('промпт вимагає саме репліку клієнта і забороняє переказ', () => {

@@ -2,14 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readSrc } from '../../helpers/repo.js';
 import { config } from '../../../src/shared/config.js';
-import { renderGlobalReport } from '../../../src/features/reporting/globalReportHtml.js';
-import { report } from './fixture.js';
+import { renderGlobalReport } from '../../../src/features/global-report/globalReportHtml.js';
+import { report } from '../global-report/fixture.js';
 
 const seg = readSrc('features/reporting/segments.js');
 const fn = seg.match(/async function collectRangeFindings\([\s\S]*?\n\}/)[0];
 const day = seg.match(/async function getOrComputeDaySegment[\s\S]*?\n\}/)[0];
 const after = day.slice(day.indexOf('analyzeSegment'));
-const data = readSrc('features/reporting/globalReportData.js');
+const data = readSrc('features/global-report/globalReportData.js');
 
 test('темп і дедлайн вимкнені за замовчуванням', () => {
   assert.match(fn, /pauseMs = 0, deadline = null/);

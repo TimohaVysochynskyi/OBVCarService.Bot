@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
-    "build:css": "tailwindcss -i tailwind/input.css -o src/features/reporting/site/app.css --minify",
+    "build:css": "tailwindcss -i tailwind/input.css -o src/features/global-report/site/app.css --minify",
     "poll": "cross-env JOB_TYPE=poll node src/apps/poller/index.js",
     "bot": "node src/apps/bot/index.js",
     "test:call": "node src/scripts/testSingleCall.js",

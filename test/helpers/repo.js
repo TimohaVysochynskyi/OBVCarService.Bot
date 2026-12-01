@@ -52,7 +52,7 @@ function orphanClasses(html, css, appJs = '') {
 const REPOS = [
   'platform/db/pool.js', 'platform/db/state.js', 'platform/db/filters.js',
   'features/ingest/repo.js', 'features/analysis/repo.js', 'features/operators/repo.js',
-  'features/reporting/repo.js', 'features/archive/repo.js', 'features/access/repo.js',
+  'features/reporting/repo.js', 'features/global-report/repo.js', 'features/archive/repo.js', 'features/access/repo.js',
   'features/ops/repo.js', 'features/knowledge-base/repo.js',
 ];
 

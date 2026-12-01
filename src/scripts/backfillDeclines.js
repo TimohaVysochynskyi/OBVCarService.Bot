@@ -2,7 +2,7 @@ import 'dotenv/config';
 const SEPARATE_ONLY = process.argv.includes('--separate-only');
 import { usageLine } from '../platform/openai/client.js';
 import { getUnexplainedDeclines, setClientDeclineReason } from '../features/analysis/repo.js';
-import { getDeclineReasonCounts } from '../features/reporting/repo.js';
+import { getDeclineReasonCounts } from '../features/global-report/repo.js';
 import { migrate } from '../platform/db/pool.js';
 import { classifyClientDecline } from '../features/analysis/clientDecline.js';
 import { reasonLabel } from '../domain/decline/reasons.js';

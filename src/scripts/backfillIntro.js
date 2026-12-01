@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { getCallsMissingIntro, updateCallIntro } from '../features/analysis/repo.js';
-import { getIntroBreakdown } from '../features/reporting/repo.js';
+import { getIntroBreakdown } from '../features/global-report/repo.js';
 import { migrate } from '../platform/db/pool.js';
 import { detectIntro } from '../domain/call/intro.js';
 import { PERSONAL_OPERATORS } from '../domain/call/phoneLines.js';

@@ -1,8 +1,8 @@
 
 @import "tailwindcss";
 
-@source "../src/bot/globalReportHtml.js";
-@source "../src/bot/site/app.js";
+@source "../src/features/global-report/html";
+@source "../src/features/global-report/site/app.js";
 
 @theme {
   --color-canvas: #f4f5f7;

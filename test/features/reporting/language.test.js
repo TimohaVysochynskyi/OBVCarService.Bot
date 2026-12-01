@@ -23,5 +23,5 @@ test('цитати явно виведені з-під правила — док
 });
 
 test('зведення й далі послідовне', () => {
-  assert.ok(!/mergeFindings\(name, errors\), *\n? *mergeFindings/.test(readSrc('features/reporting/globalReportData.js')));
+  assert.ok(!/mergeFindings\(name, errors\), *\n? *mergeFindings/.test(readSrc('features/global-report/globalReportData.js')));
 });

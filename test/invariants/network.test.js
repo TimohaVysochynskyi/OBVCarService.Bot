@@ -19,7 +19,7 @@ const sources = walk(path.join(ROOT, 'src'));
 
 test('сирого fetch поза єдиною точкою мережі немає', () => {
   const offenders = sources
-    .filter((f) => f !== NETWORK_GATE && f !== 'features/reporting/site/app.js')
+    .filter((f) => f !== NETWORK_GATE && f !== 'features/global-report/site/app.js')
     .filter((f) => /\bfetch\(/.test(readSrc(f)));
   assert.deepEqual(offenders, [], `fetch поза ${NETWORK_GATE}: ${offenders.join(', ')}`);
 });

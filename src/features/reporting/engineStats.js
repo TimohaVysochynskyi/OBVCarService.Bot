@@ -5,7 +5,7 @@ import {
   getEngineMonthlyTotals,
 } from './repo.js';
 import { isRepairService, serviceLabel } from '../../domain/call/engine.js';
-import { monthTitle } from './globalReportData.js';
+import { monthTitle } from '../global-report/globalReportData.js';
 
 const TOP_CARS = 8;
 

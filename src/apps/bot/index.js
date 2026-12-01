@@ -14,7 +14,7 @@ import { registerSettings, openSettings, addRecipientByIdText } from '../../feat
 import { registerIncidents, openIncidents } from '../../features/ops/incidents.js';
 import { registerHealth, openHealth } from '../../features/ops/health.js';
 import { openEngineStats } from '../../features/reporting/engineScreen.js';
-import { registerGlobalReport } from '../../features/reporting/globalReport.js';
+import { registerGlobalReport } from '../../features/global-report/globalReport.js';
 import { formatPhone } from '../../features/operators/display.js';
 import {
   getUser,

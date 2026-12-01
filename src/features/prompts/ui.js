@@ -444,7 +444,7 @@ function registerPrompt(bot) {
 
   bot.callbackQuery('prompt:rep', async (ctx) => {
     await ctx.answerCallbackQuery();
-    const { sendGlobalReport } = await import('../reporting/globalReport.js');
+    const { sendGlobalReport } = await import('../global-report/globalReport.js');
     await sendGlobalReport(ctx);
   });
 }

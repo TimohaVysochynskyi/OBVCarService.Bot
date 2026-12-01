@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readSrc } from '../../helpers/repo.js';
 import { report } from './fixture.js';
-import { buildSite } from '../../../src/features/reporting/globalReportBundle.js';
-import { renderGlobalReport } from '../../../src/features/reporting/globalReportHtml.js';
+import { buildSite } from '../../../src/features/global-report/globalReportBundle.js';
+import { renderGlobalReport } from '../../../src/features/global-report/globalReportHtml.js';
 
 function withoutTimecodes(source) {
   const copy = structuredClone(source);
@@ -38,8 +38,8 @@ test('збірка кладе в теку сторінку і обидва ст�
     const offline = withoutTimecodes(report);
     await buildSite(offline, { dir });
     assert.equal(await readFile(join(dir, 'index.html'), 'utf8'), renderGlobalReport(offline));
-    assert.equal(await readFile(join(dir, 'assets', 'app.css'), 'utf8'), readSrc('features/reporting/site/app.css'));
-    assert.equal(await readFile(join(dir, 'assets', 'app.js'), 'utf8'), readSrc('features/reporting/site/app.js'));
+    assert.equal(await readFile(join(dir, 'assets', 'app.css'), 'utf8'), readSrc('features/global-report/site/app.css'));
+    assert.equal(await readFile(join(dir, 'assets', 'app.js'), 'utf8'), readSrc('features/global-report/site/app.js'));
   }));
 
 test('після збірки в теці не лишається недописаних .part', () =>
@@ -62,7 +62,7 @@ test('перезбирання підміняє сторінку цілком, �
   }));
 
 test('/globalreport більше не пакує архів, а надсилає посилання на сайт', () => {
-  const src = readSrc('features/reporting/globalReport.js');
+  const src = readSrc('features/global-report/globalReport.js');
   assert.ok(!/zip|sendDocument|InputFile/i.test(src));
   assert.match(src, /config\.report\.siteUrl/);
   assert.match(src, /InlineKeyboard\(\)\.url\(/);
@@ -70,7 +70,7 @@ test('/globalreport більше не пакує архів, а надсилає
 });
 
 test('у бандлі не лишилось виклику системного zip', () => {
-  for (const file of ['features/reporting/globalReportBundle.js', 'scripts/buildReportSite.js']) {
+  for (const file of ['features/global-report/globalReportBundle.js', 'scripts/buildReportSite.js']) {
     assert.ok(!/zip/i.test(readSrc(file)), `${file} досі згадує zip`);
   }
 });

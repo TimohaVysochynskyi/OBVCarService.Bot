@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { migrate } from '../platform/db/pool.js';
-import { buildGlobalReport } from '../features/reporting/globalReportData.js';
-import { buildSite } from '../features/reporting/globalReportBundle.js';
+import { buildGlobalReport } from '../features/global-report/globalReportData.js';
+import { buildSite } from '../features/global-report/globalReportBundle.js';
 import { usageLine } from '../platform/openai/client.js';
 import { config } from '../shared/config.js';
 

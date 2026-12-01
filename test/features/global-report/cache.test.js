@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readSrc } from '../../helpers/repo.js';
 
-const src = readSrc('features/reporting/globalReportData.js');
+const src = readSrc('features/global-report/globalReportData.js');
 const hash = new Function('createHash', `${src.match(/function inputHash[\s\S]*?\n\}/)[0]}; return inputHash;`)(createHash);
 const withoutName = new Function(`${src.match(/const IS_LETTER[\s\S]*?(?=function topFindings)/)[0]}; return withoutName;`)();
 

@@ -42,4 +42,4 @@ test/           дзеркалить src/ + invariants/
 
 - **У проєкті немає коментарів.** Код пояснює себе назвами; усе решта — в [CLAUDE.md](CLAUDE.md).
 - ESM (`"type": "module"`), відносні імпорти з розширенням `.js`.
-- Зібраний `src/features/reporting/site/app.css` **комітиться** — на VPS деплой іде з `--omit=dev`, Tailwind CLI там немає.
+- Зібраний `src/features/global-report/site/app.css` **комітиться** — на VPS деплой іде з `--omit=dev`, Tailwind CLI там немає.

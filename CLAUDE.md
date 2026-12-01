@@ -36,7 +36,7 @@ npm install
 npm test                        # уся офлайн-сітка перевірок (node --test, вбудований)
 npm run poll                    # інжест: нові дзвінки від чекпоінта + ретрай pending-черги
 npm run bot                     # Telegram-бот (long-polling)
-npm run build:css               # tailwind/input.css → src/features/reporting/site/app.css (ЗІБРАНИЙ CSS КОМІТИТЬСЯ)
+npm run build:css               # tailwind/input.css → src/features/global-report/site/app.css (ЗІБРАНИЙ CSS КОМІТИТЬСЯ)
 npm run build:site              # перезібрати сайт звіту в REPORT_SITE_DIR; --no-analyze (коштує 0)
 npm run warm:global             # прогріти кеш «Звіт за весь період»; --no-analyze
 ```
@@ -91,11 +91,11 @@ src/
   domain/      ЧИСТЕ: жодного I/O. call/ (purpose · direction · stages ·
                intro · dialogueMetrics · quoteMatch · phoneLines), decline/
   features/    вертикальні слайси, у кожного свій repo.js — ЄДИНИЙ шлях до бази:
-               ingest · analysis · operators · reporting · archive ·
+               ingest · analysis · operators · reporting · global-report · archive ·
                knowledge-base · prompts · access · ops · menu
   scripts/     одноразові інструменти (кожен = один npm-скрипт)
 test/          дзеркалить src/ + invariants/ (правила, спільні для всього репо) + deploy/
-tailwind/      джерело стилів звіту; збирається в src/features/reporting/site/app.css
+tailwind/      джерело стилів звіту; збирається в src/features/global-report/site/app.css
 deploy/        конфіги сервера поза Node: nginx/obv-report.conf — сайт звіту на субдомені
 ```
 
@@ -116,13 +116,14 @@ deploy/        конфіги сервера поза Node: nginx/obv-report.con
 | `ingest/repo.js` | `saveCall`, `callExists`, черга `pending_calls`, чекпоінт, локальне аудіо, напрямок і номер клієнта | `features/ingest/process.js`, `platform/audio/store.js` |
 | `analysis/repo.js` | вибірки для перерахунку й усі записи результатів аналізу (MAP, бал, представлення, блокери, причини відмов) | `features/analysis/reprocess.js`, `backfill:*`, `rescore:*` |
 | `operators/repo.js` | хто говорив: ростер, список операторів, перейменування й перепризначення | інжест, бот, `normalize:operators` |
-| `reporting/repo.js` | статистика, тренди, кеш `report_segments`, усі зрізи «Звіту за весь період», розклад звітів | `features/reporting/report.js`, `features/reporting/segments.js`, `features/reporting/globalReportData.js` |
+| `reporting/repo.js` | статистика менеджера, тренди, кеш `report_segments`, звернення по двигуну, розклад звітів | `features/reporting/report.js`, `features/reporting/segments.js`, `features/reporting/engineStats.js` |
+| `global-report/repo.js` | усі зрізи «Звіту за весь період»: підсумки, місяці, лінії, напрямок, представлення, відмови, денний тренд | `features/global-report/globalReportData.js`, `backfill:intro`, `backfill:declines` |
 | `archive/repo.js` | списки дзвінків по категоріях і екран одного дзвінка | `features/archive/archive.js` |
 | `access/repo.js` | `bot_users` — ролі й доступ | `features/access/access.js`, `features/access/roles.js` |
 | `ops/repo.js` | журнал інцидентів, heartbeat, стани алертів, списки отримувачів | `features/ops/errorLog.js`, `features/ops/alerts.js`, `features/ops/notify.js`, `features/ops/liveness.js` |
 | `knowledge-base/repo.js` | `kb_docs`/`kb_chunks`, обидва пошуки, `migrateKb()` | `features/knowledge-base/kb.js`, `kb:reindex` |
 
-**Решта файлів слайсу лежить поруч зі своїм `repo.js`:** `ingest/` — `poll` + `process`; `analysis/` — усі детектори (`analyzeCall`, `classifyCall`, `classifyPersonal`, `clientDecline`, `dealBlocker`, `identifyManager`, `transcribe`) і `reprocess`; `reporting/` — `report` + `segments` + `analyze` + `audioClip` + `stats` + `dynamics` + усі `globalReport*` + `site/`; `archive/` — `archive` + `dialogue`; `knowledge-base/` — `kb` + `kbClip`; `prompts/` — `registry` + `defaults.json` + `catalog` + `ui`; `access/` — `access` + `roles`; `ops/` — `alerts`, `notify`, `liveness`, `errorLog`, `processTraps`, `errorReply`, `health`, `incidents`, `settings`; `operators/` — `display`; `menu/` — `keyboards`.
+**Решта файлів слайсу лежить поруч зі своїм `repo.js`:** `ingest/` — `poll` + `process`; `analysis/` — усі детектори (`analyzeCall`, `classifyCall`, `classifyPersonal`, `clientDecline`, `dealBlocker`, `identifyManager`, `transcribe`) і `reprocess`; `reporting/` — `report` + `segments` + `analyze` + `audioClip` + `stats` + `dynamics` + `engineStats` + `engineScreen`; `global-report/` — усі `globalReport*` + `html/` + `site/`; `archive/` — `archive` + `dialogue`; `knowledge-base/` — `kb` + `kbClip`; `prompts/` — `registry` + `defaults.json` + `catalog` + `ui`; `access/` — `access` + `roles`; `ops/` — `alerts`, `notify`, `liveness`, `errorLog`, `processTraps`, `errorReply`, `health`, `incidents`, `settings`; `operators/` — `display`; `menu/` — `keyboards`.
 
 ⚠️ **`features/ops/notify.js` — це колишній `core/telegram.js`.** Він не в `platform/telegram/`, бо читає список отримувачів із репозиторію `ops`: адаптер, що залежить від слайсу, зламав би напрямок залежностей.
 
@@ -138,7 +139,7 @@ deploy/        конфіги сервера поза Node: nginx/obv-report.con
 
 ## Конфіг (`shared/config.js`)
 
-**Усе оточення читається ОДИН раз, на старті процесу, в одному файлі.** Раніше `process.env` читався у ~100 місцях у 40 модулях, і дефолт того самого значення жив у двох-трьох копіях (`AUDIO_CLIP_PAD_SEC` — у `features/reporting/audioClip.js` і `features/reporting/globalReportAudio.js`, `FFPROBE_PATH` — у `platform/audio/meta.js` і `features/ops/health.js`, `SHARED_EXTENSIONS` — у `domain/call/phoneLines.js` і `scripts/reattributeShared.js`).
+**Усе оточення читається ОДИН раз, на старті процесу, в одному файлі.** Раніше `process.env` читався у ~100 місцях у 40 модулях, і дефолт того самого значення жив у двох-трьох копіях (`AUDIO_CLIP_PAD_SEC` — у `features/reporting/audioClip.js` і `features/global-report/globalReportAudio.js`, `FFPROBE_PATH` — у `platform/audio/meta.js` і `features/ops/health.js`, `SHARED_EXTENSIONS` — у `domain/call/phoneLines.js` і `scripts/reattributeShared.js`).
 
 - **Об'єкт заморожений на всю глибину** (`deepFreeze`) — жоден модуль не може підправити значення на льоту, тож поведінка процесу не залежить від того, хто що встиг виконати.
 - **Конфіг нічого не імпортує.** Він фундамент: текст про незаповнені змінні живе в `shared/errorTexts.js` (`NOTICES.missingEnv`), а конфіг лише віддає СПИСОК того, чого бракує.
@@ -219,7 +220,7 @@ deploy/        конфіги сервера поза Node: nginx/obv-report.con
 | `salesFilter` | кожен `FILTER (WHERE is_success …)` несе `SALES_FILTER`; сам фільтр оголошений один раз |
 | `freeBackfills` | `backfill:direction`, `backfill:intro`, `fix:roles`, `audit:dialogue` і `backfill:pbxnumber` **транзитивно** не тягнуть платних модулів і не ходять в API (скрипти беруться з `package.json`, тож перейменування не оминає перевірку) |
 | `callbackBudget` | жодна `callback_data` не довша за 64 Б: незмінні — точно, складені — по скелету з запасом ≥16 Б, плюс реальні найдовші значення для реальних імен менеджерів |
-| `importGraph` | кожен npm-скрипт і кожен процес pm2 вказують на наявний файл; до кожного файлу `src/` є шлях від точки входу (виняток — `features/reporting/site/app.js`, це браузерна статика); кожен зовнішній пакет оголошений у `package.json` |
+| `importGraph` | кожен npm-скрипт і кожен процес pm2 вказують на наявний файл; до кожного файлу `src/` є шлях від точки входу (виняток — `features/global-report/site/app.js`, це браузерна статика); кожен зовнішній пакет оголошений у `package.json` |
 | `errorTextStyle` | у `errorTexts.js` немає заборонених зворотів, знаків оклику й емодзі в середині речення; у кожного коду заповнені всі слоти; слів «продажний», «доказ» і «рецензент» немає у видимих текстах |
 | `envAccess` | `process.env` читається рівно в `shared/config.js`; конфіг нічого не імпортує; обидві точки входу перевіряють обов'язкові змінні до першої дії |
 | `startup` | обидва процеси СПРАВДІ запускаються з порожнім конфігом і виходять із кодом 1 та зрозумілим текстом — єдина перевірка, що виконує реальний `node src/...` |
@@ -244,7 +245,7 @@ deploy/        конфіги сервера поза Node: nginx/obv-report.con
 
 ⚠️ **Що це НЕ перевіряє: точність самої моделі.** Відповіді сценарні, тож тест каже «наш код правильно обробляє те, що сказала модель», а не «модель каже правильно». Розмічений набір 17 дзвінків усе ще потребує справжнього прогону за гроші — офлайн його відтворити неможливо в принципі.
 
-**Браузерна поведінка звіту перевіряється фейковим DOM** (`test/helpers/fakeDom.js` + `test/features/reporting/trendChart.test.js`). `site/app.js` — звичайна IIFE, яка знає лише `document`, `window`, `requestAnimationFrame` і `setTimeout`; усі чотири передаються в неї параметрами через `new Function`, тож виконується **справжній** скрипт, без жодної залежності й без браузера. Фейк моделює рівно те, що тут важить: ширину елемента (**`0`, якщо він або будь-який його предок `hidden`** — саме так поводиться браузер), селектори виду `[data-*]`, слухачі подій і покадрову анімацію, якою тест керує вручну.
+**Браузерна поведінка звіту перевіряється фейковим DOM** (`test/helpers/fakeDom.js` + `test/features/global-report/trendChart.test.js`). `site/app.js` — звичайна IIFE, яка знає лише `document`, `window`, `requestAnimationFrame` і `setTimeout`; усі чотири передаються в неї параметрами через `new Function`, тож виконується **справжній** скрипт, без жодної залежності й без браузера. Фейк моделює рівно те, що тут важить: ширину елемента (**`0`, якщо він або будь-який його предок `hidden`** — саме так поводиться браузер), селектори виду `[data-*]`, слухачі подій і покадрову анімацію, якою тест керує вручну.
 
 ⚠️ **Саме цей фейк і зловив реальний баг верстки.** Перевірка «перемикання менеджера перемальовує графік під реальну ширину, а не під запасні 680» падає на старому коді і проходить на новому — як і дві сусідні. Без неї довелося б вірити на слово.
 
@@ -748,6 +749,8 @@ RAG по завантажених посібниках. Документ (PDF `u
 
 ### 10. Звіт за весь період (`/globalreport`, admin, лише нативна)
 
+**Окремий слайс `features/global-report/`** (з 01.12.2026): команда, дані, рендер, статика сайту і власний `repo.js`. Виділений, коли `reporting/repo.js` переріс межу 500 рядків. Зі слайсу `reporting` він бере кеш висновків (`segments.js`, `analyze.js`, `report_segments`) і запити по двигуну, які спільні з `/engines`; `engineStats.js` у зворотний бік бере лише `monthTitle`.
+
 **Статичний САЙТ на `https://report.obvcarservice.com.ua/`.** Бандл — `index.html` + `assets/app.css` + `assets/app.js` + `audio/*.mp3` у `REPORT_SITE_DIR`, і саме цю теку роздає **nginx** (`deploy/nginx/obv-report.conf`). `/globalreport` перезбирає сайт і надсилає підсумок із кнопкою-посиланням (`REPORT_SITE_URL`). **Zip більше не надсилається** — він був тимчасовим рішенням, поки не було субдомену.
 
 - **Оновлюється ЛИШЕ за `/globalreport` або `npm run build:site`** (рішення власника 29.11.2026): автоматичної нічної збірки немає, бо кожен новий день коштує аналізу ~$0.10-0.15. Сторінка показує стан на момент останньої збірки.
@@ -806,16 +809,16 @@ RAG по завантажених посібниках. Документ (PDF `u
 - Запис атомарний (`.mp3.part` → `rename`). ⚠️ **`cutMp3` передає `-f mp3` явно** — ffmpeg визначає контейнер із РОЗШИРЕННЯ, тож запис у `.part` без цього падає з голим `Invalid argument`.
 
 **Технічно:**
-**Рендер розкладений по секціях** (`features/reporting/html/`): `page.js` збирає документ і кличе `categories` · `lines` · `intro` · `manager` · `compare` · `declines` · `stages` · `method`. Під ними три спільні модулі: `tokens` (кольори, класи-константи), `format` (`esc`, дати, відмінювання, частки), `widgets` (вкладки, спливні пояснення, смуга, плеєр, графік).
+**Рендер розкладений по секціях** (`features/global-report/html/`): `page.js` збирає документ і кличе `categories` · `lines` · `intro` · `manager` · `compare` · `declines` · `stages` · `method`. Під ними три спільні модулі: `tokens` (кольори, класи-константи), `format` (`esc`, дати, відмінювання, частки), `widgets` (вкладки, спливні пояснення, смуга, плеєр, графік).
 
 - **`globalReportHtml.js` лишився точкою входу** — один рядок реекспорту. Жоден споживач не помітив переїзду.
 - ⚠️ **Секція не імпортує сусідню секцію** — лише `tokens`/`format`/`widgets`; тест це тримає. Інакше через місяць «відмови» знали б про «номери», і знову був би один файл, просто розкладений по теках.
-- **У кожної секції власний тест** на спільній фікстурі (`test/features/reporting/fixture.js`): рендериться окремо, не містить `undefined`/`NaN`, кожен її клас має правило в зібраному CSS, а все, що йде в HTML, екранується (перевірено на імені клієнта з лапками й на цитаті з `<b>`).
+- **У кожної секції власний тест** на спільній фікстурі (`test/features/global-report/fixture.js`): рендериться окремо, не містить `undefined`/`NaN`, кожен її клас має правило в зібраному CSS, а все, що йде в HTML, екранується (перевірено на імені клієнта з лапками й на цитаті з `<b>`).
 - **Порожні дані не лишають порожньої рамки:** `stagesSection([])`, `introSection` без даних і `linesSection` без ліній віддають порожній рядок — тест перевіряє саме це.
 
-- **Стилі — Tailwind** (`tailwind/input.css` → `src/features/reporting/site/app.css`, **зібраний файл комітиться**). ⚠️ CDN свідомо не використовується: компіляція в браузері (~400 КБ JS) дає спалах неоформленої сторінки. Руками лишилось те, чого утиліти не виражають: стан батьківського `<details>` для значка `i`, стрілка розкриття, таблиця-в-картки на телефоні, правила друку.
+- **Стилі — Tailwind** (`tailwind/input.css` → `src/features/global-report/site/app.css`, **зібраний файл комітиться**). ⚠️ `@source` у `input.css` мусить вказувати на `global-report/html` і `global-report/site/app.js`: до 01.12.2026 він вказував на давно неіснуючу `src/bot/`, і класи знаходились лише завдяки автопошуку Tailwind по всьому репо. ⚠️ CDN свідомо не використовується: компіляція в браузері (~400 КБ JS) дає спалах неоформленої сторінки. Руками лишилось те, чого утиліти не виражають: стан батьківського `<details>` для значка `i`, стрілка розкриття, таблиця-в-картки на телефоні, правила друку.
 - **Поведінка — статичний `assets/app.js`**, числа — окремим блоком `<script type="application/json" id="report-data">`. Тож скрипт однаковий для будь-якого звіту і кешується. Стан вкладок — `aria-selected`, не підміна класів.
-- ⚠️ **Юніт-тест звіряє КОЖЕН клас розмітки із зібраним CSS** (`test/bot/globalReport*.test.js`)**.** Так прослизнув `.ctab` — клас був, правила не було, і кнопки малювались браузерними дефолтами.
+- ⚠️ **Юніт-тест звіряє КОЖЕН клас розмітки із зібраним CSS** (`test/features/global-report/*.test.js`)**.** Так прослизнув `.ctab` — клас був, правила не було, і кнопки малювались браузерними дефолтами.
 - ⚠️ **Стрілка-маркер `<details>` була і на значку `i`**: `details[open] summary::before` має вищу специфічність за `.tip > summary::before`. Правило стрілки прив'язане до `.finding details > summary`.
 - **Усе, що йде в HTML, екранується** (`esc`) — цитати містять лапки й кутові дужки.
 - **Вартість:** перший прогін аналізує всі дні (кілька хвилин), далі **0 викликів OpenAI і ~0.4с**, байт-у-байт той самий HTML. Прогріти заздалегідь — `npm run warm:global`.

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readSrc, orphanClasses } from '../../helpers/repo.js';
-import { renderGlobalReport } from '../../../src/features/reporting/globalReportHtml.js';
+import { renderGlobalReport } from '../../../src/features/global-report/globalReportHtml.js';
 
 const bucket = (o = {}) => ({ calls: 0, sales: 0, info: 0, other: 0, personal: 0, success: 0, reachable: 0, conversion: null, avgScore: null, ...o });
 const months = [
@@ -49,8 +49,8 @@ const report = {
 };
 
 const html = renderGlobalReport(report);
-const css = readSrc('features/reporting/site/app.css');
-const appJs = readSrc('features/reporting/site/app.js');
+const css = readSrc('features/global-report/site/app.css');
+const appJs = readSrc('features/global-report/site/app.js');
 
 test('стилі й скрипт підключаються окремими файлами', () => {
   assert.ok(html.includes('<link rel="stylesheet" href="assets/app.css">'));
