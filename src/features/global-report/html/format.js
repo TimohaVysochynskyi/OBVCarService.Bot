@@ -1,3 +1,5 @@
+import { kyivParts } from '../../../shared/time.js';
+
 const MONTH_NAMES = [
   'січень', 'лютий', 'березень', 'квітень', 'травень', 'червень',
   'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень',
@@ -51,10 +53,15 @@ function share(count, total) {
   return `${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`;
 }
 
+function kyivDate(iso) {
+  const { day, month, year } = kyivParts(new Date(iso));
+  return { day: pad2(day), month: pad2(month), year: String(year).slice(2) };
+}
+
 const periodSpan = (from, to) => {
-  const a = new Date(from);
-  const b = new Date(to);
-  return `${pad2(a.getUTCDate())}.${pad2(a.getUTCMonth() + 1)} — ${formatDateShort(b)}`;
+  const a = kyivDate(from);
+  const b = kyivDate(to);
+  return `${a.day}.${a.month} — ${b.day}.${b.month}.${b.year}`;
 };
 
 const clock = (seconds) => {

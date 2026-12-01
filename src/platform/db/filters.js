@@ -26,7 +26,10 @@ const KYIV_MONTH = `to_char(start_time AT TIME ZONE 'Europe/Kyiv', 'YYYY-MM')`;
 
 const IS_PERSON = `manager_name !~ '^[0-9]+$'`;
 
+const startedBefore = (param) => `(${param}::timestamptz IS NULL OR start_time < ${param}::timestamptz)`;
+
 export {
+  startedBefore,
   jsonParam,
   PERSONAL_EXTENSIONS,
   SALES_FILTER,

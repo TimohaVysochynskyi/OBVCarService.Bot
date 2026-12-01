@@ -14,7 +14,7 @@ import { registerSettings, openSettings, addRecipientByIdText } from '../../feat
 import { registerIncidents, openIncidents } from '../../features/ops/incidents.js';
 import { registerHealth, openHealth } from '../../features/ops/health.js';
 import { openEngineStats } from '../../features/reporting/engineScreen.js';
-import { registerGlobalReport } from '../../features/global-report/globalReport.js';
+import { registerGlobalReport, startNightlySiteRebuild } from '../../features/global-report/globalReport.js';
 import { formatPhone } from '../../features/operators/display.js';
 import {
   getUser,
@@ -312,6 +312,7 @@ async function main() {
     .catch((e) => console.error(`[bot] setChatMenuButton failed: ${e.message}`));
 
   startScheduler(bot.api);
+  startNightlySiteRebuild();
 
   resumeInterruptedRun(bot.api).catch((e) => console.error(`[bot] resume failed: ${e.message}`));
 

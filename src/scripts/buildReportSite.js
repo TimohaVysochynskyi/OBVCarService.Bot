@@ -1,7 +1,6 @@
 import 'dotenv/config';
 import { migrate } from '../platform/db/pool.js';
-import { buildGlobalReport } from '../features/global-report/globalReportData.js';
-import { buildSite } from '../features/global-report/globalReportBundle.js';
+import { rebuildSite } from '../features/global-report/globalReport.js';
 import { usageLine } from '../platform/openai/client.js';
 import { config } from '../shared/config.js';
 
@@ -11,8 +10,7 @@ async function main() {
   await migrate();
   const started = Date.now();
 
-  const report = await buildGlobalReport({ analyze, budgetMs: 0 });
-  const built = await buildSite(report);
+  const { report, built } = await rebuildSite({ analyze, budgetMs: 0 });
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
 
   const c = built.clips;

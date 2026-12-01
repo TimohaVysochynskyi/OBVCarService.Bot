@@ -1,4 +1,4 @@
-import { BLOCKED_FILTER, BLOCKER_COLUMNS_SQL, HAS_TEXT, KYIV_MONTH, NOT_BLOCKED_FILTER, PERSONAL_EXTENSIONS, SALES_FILTER, jsonParam } from '../../platform/db/filters.js';
+import { BLOCKED_FILTER, BLOCKER_COLUMNS_SQL, HAS_TEXT, KYIV_MONTH, NOT_BLOCKED_FILTER, PERSONAL_EXTENSIONS, SALES_FILTER, jsonParam, startedBefore } from '../../platform/db/filters.js';
 import { pool } from '../../platform/db/pool.js';
 import { getState, setState } from '../../platform/db/state.js';
 
@@ -111,18 +111,19 @@ async function getBlockedCalls(name, start, end) {
   return rows;
 }
 
-async function getEngineBreakdown() {
+async function getEngineBreakdown(until = null) {
   const { rows } = await pool.query(
     `SELECT ${KYIV_MONTH} AS month, engine_service AS service, COUNT(*)::int AS count
      FROM calls
-     WHERE engine_request
+     WHERE engine_request AND ${startedBefore('$1')}
      GROUP BY 1, 2
-     ORDER BY 1, 3 DESC`
+     ORDER BY 1, 3 DESC`,
+    [until]
   );
   return rows;
 }
 
-async function getEngineMonthlyTotals() {
+async function getEngineMonthlyTotals(until = null) {
   const { rows } = await pool.query(
     `SELECT ${KYIV_MONTH} AS month,
             COUNT(*) FILTER (WHERE engine_request)::int AS engine,
@@ -130,31 +131,33 @@ async function getEngineMonthlyTotals() {
             COUNT(*) FILTER (WHERE engine_request AND is_success)::int AS "engineBooked",
             COUNT(*)::int AS total
      FROM calls
-     WHERE ${HAS_TEXT}
+     WHERE ${HAS_TEXT} AND ${startedBefore('$1')}
      GROUP BY 1
-     ORDER BY 1`
+     ORDER BY 1`,
+    [until]
   );
   return rows;
 }
 
-async function getEngineCars() {
+async function getEngineCars(until = null) {
   const { rows } = await pool.query(
     `SELECT engine_car AS car, COUNT(*)::int AS count
      FROM calls
-     WHERE engine_request AND engine_car IS NOT NULL AND engine_car <> ''
-     GROUP BY 1 ORDER BY 2 DESC, 1`
+     WHERE engine_request AND engine_car IS NOT NULL AND engine_car <> '' AND ${startedBefore('$1')}
+     GROUP BY 1 ORDER BY 2 DESC, 1`,
+    [until]
   );
   return rows;
 }
 
-async function getEngineExamples(limit = 8) {
+async function getEngineExamples(until = null, limit = 8) {
   const { rows } = await pool.query(
     `SELECT general_call_id AS "generalCallId", start_time AS "startTime", manager_name AS "managerName",
             engine_service AS service, engine_car AS car, engine_quote AS quote
      FROM calls
-     WHERE engine_request AND engine_quote IS NOT NULL
+     WHERE engine_request AND engine_quote IS NOT NULL AND ${startedBefore('$2')}
      ORDER BY start_time DESC LIMIT $1`,
-    [limit]
+    [limit, until]
   );
   return rows;
 }

@@ -30,6 +30,7 @@ import { displayName, formatPhone } from '../operators/display.js';
 import { isRepairService, serviceLabel } from '../../domain/call/engine.js';
 import { collectRangeFindings } from '../reporting/segments.js';
 import { mergeFindings } from '../reporting/analyze.js';
+import { kyivParts, startOfDay } from '../../shared/time.js';
 import { config } from '../../shared/config.js';
 
 const TOP_N = 3;
@@ -505,32 +506,40 @@ function buildEngine(monthlyRows, breakdownRows, carRows, examples, months) {
   };
 }
 
+function reportCutoff(now = new Date()) {
+  const until = startOfDay(now);
+  const lastIncluded = new Date(until.getTime() - 1);
+  return { until, lastIncluded, through: kyivParts(lastIncluded).dateStr };
+}
+
 async function buildGlobalReport({
   analyze = true,
   concurrency = REPORT_CONCURRENCY,
   pauseMs = REPORT_PAUSE_MS,
   budgetMs = REPORT_BUDGET_MS,
+  now = new Date(),
 } = {}) {
   const deadline = budgetMs > 0 ? Date.now() + budgetMs : null;
+  const { until, lastIncluded, through } = reportCutoff(now);
   const [totals, purposeRows, salesRows, stageRows, blockedCalls, reasonRows, coverage, operators, lineRows, lineManagerRows, directionRows, introRows, dailyRows, engineMonthly, engineBreakdown, engineCars, engineExamples] =
     await Promise.all([
-      getGlobalTotals(),
-      getMonthlyPurposeBreakdown(),
-      getMonthlySalesStats(),
-      getWeakStageCounts(),
-      getAllBlockedCalls(),
-      getDeclineReasonCounts(),
-      getDeclineCoverage(),
+      getGlobalTotals(until),
+      getMonthlyPurposeBreakdown(until),
+      getMonthlySalesStats(until),
+      getWeakStageCounts(until),
+      getAllBlockedCalls(until),
+      getDeclineReasonCounts(until),
+      getDeclineCoverage(until),
       getOperators(),
-      getLineBreakdown(),
-      getLineManagerBreakdown(),
-      getPurposeDirectionSplit(),
-      getIntroBreakdown(),
-      getManagerDailyTrend(),
-      getEngineMonthlyTotals(),
-      getEngineBreakdown(),
-      getEngineCars(),
-      getEngineExamples(),
+      getLineBreakdown(until),
+      getLineManagerBreakdown(until),
+      getPurposeDirectionSplit(until),
+      getIntroBreakdown(until),
+      getManagerDailyTrend(until),
+      getEngineMonthlyTotals(until),
+      getEngineBreakdown(until),
+      getEngineCars(until),
+      getEngineExamples(until),
     ]);
 
   const months = [...new Set(purposeRows.map((r) => r.month))].sort();
@@ -541,12 +550,12 @@ async function buildGlobalReport({
     .sort((a, b) => b.n - a.n);
 
   const start = new Date(totals.firstCall);
-  const end = new Date(totals.lastCall);
 
   const managers = [];
   for (const person of people) {
-    const monthsMap = byManager.get(person.name) || new Map();
-    const findings = await managerFindings(person.name, start, new Date(end.getTime() + 1000), {
+    if (!byManager.has(person.name)) continue;
+    const monthsMap = byManager.get(person.name);
+    const findings = await managerFindings(person.name, start, until, {
       analyze,
       concurrency,
       pauseMs,
@@ -571,7 +580,7 @@ async function buildGlobalReport({
 
   return {
     generatedAt: new Date().toISOString(),
-    period: { start: start.toISOString(), end: end.toISOString() },
+    period: { start: start.toISOString(), end: lastIncluded.toISOString(), through },
     totals: {
       calls: totals.calls,
       seconds: totals.seconds,
@@ -591,4 +600,4 @@ async function buildGlobalReport({
   };
 }
 
-export { buildGlobalReport, buildLines, buildIntro, buildEngine, monthTitle, ALL };
+export { buildGlobalReport, reportCutoff, buildLines, buildIntro, buildEngine, monthTitle, ALL };
